@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef4ff">
+  <title>Airport Operations System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Airport Operations System home">
+        <img src="{{ url_for('static', filename='images/yak-airlines-logo.png') }}" alt="Yak Airlines — Fly Smarter, Go Further">
+      </a>
+
+      <div class="setup-controls">
+        <label class="capacity-control" for="capacity">
+          <span>Passengers</span>
+          <input id="capacity" type="number" min="1" max="20" value="20" inputmode="numeric">
+          <span class="capacity-range">/ 20</span>
+        </label>
+        <label class="algorithm-control" for="algorithm">
+          <span>Check-in policy</span>
+          <select id="algorithm">
+            <option value="FCFS">FCFS</option>
+            <option value="RR">Round Robin</option>
+          </select>
+        </label>
+        <button id="start-button" class="button button-primary">Start Simulation</button>
+        <label class="random-control" for="random-events">
+          <input id="random-events" type="checkbox" checked>
+          <span>Random aircraft</span>
+        </label>
+      </div>
+    </header>
+
+    <nav class="stage-strip" aria-label="Airport simulation stages">
+      <div class="stage-step" data-stage-index="0"><span>1</span><strong>Entrance</strong><small>Check-in</small></div>
+      <i aria-hidden="true"></i>
+      <div class="stage-step" data-stage-index="1"><span>2</span><strong>Security</strong><small>Multilevel Queue</small></div>
+      <i aria-hidden="true"></i>
+      <div class="stage-step" data-stage-index="2"><span>3</span><strong>Boarding</strong><small>Semaphore</small></div>
+      <i aria-hidden="true"></i>
+      <div class="stage-step" data-stage-index="3"><span>4</span><strong>Baggage Belt</strong><small>Producer–Consumer</small></div>
+      <i aria-hidden="true"></i>
+      <div class="stage-step" data-stage-index="4"><span>5</span><strong>Flight Board</strong><small>Race + Mutex</small></div>
+      <i aria-hidden="true"></i>
+      <div class="stage-step" data-stage-index="5"><span>6</span><strong>Runway</strong><small>Priority + Mutex</small></div>
+    </nav>
+
+    <main class="workspace">
+      <section class="airport-card" aria-label="Airport map">
+        <div class="map-viewport">
+          <svg id="airport-map" viewBox="0 0 1000 523.948" preserveAspectRatio="none" role="img" aria-labelledby="map-title map-description">
+            <title id="map-title">Airport operations map</title>
+            <desc id="map-description">Airport background with dynamic passenger, baggage, staff, and aircraft simulation entities overlaid.</desc>
+            <defs>
+              <pattern id="grass-dots" width="36" height="36" patternUnits="userSpaceOnUse">
+                <circle cx="7" cy="8" r="1.3" fill="#d5e8ce"/>
+                <circle cx="27" cy="24" r="1.1" fill="#d5e8ce"/>
+              </pattern>
+              <linearGradient id="terminal-floor" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff5df"/>
+                <stop offset="1" stop-color="#f6d4a0"/>
+              </linearGradient>
+              <linearGradient id="road-surface" x2="0" y2="1">
+                <stop offset="0" stop-color="#7b858b"/>
+                <stop offset="1" stop-color="#626e76"/>
+              </linearGradient>
+              <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0 0 8 4 0 8Z" fill="#5f9ae3"/>
+              </marker>
+              <g id="tree">
+                <circle cx="0" cy="0" r="13" fill="#78b77c"/>
+                <circle cx="-5" cy="-4" r="7" fill="#93c98e"/>
+                <rect x="-2" y="9" width="4" height="9" rx="2" fill="#9d7955"/>
+              </g>
+              <g id="plane-shape">
+                <path d="M-31 2  -6 -2 2 -24 7 -24 7 -3 25 -7 31 -4 31 1 7 6 7 20 2 23 -4 7 -28 7Z" fill="currentColor"/>
+                <path d="M-8 2 20 1" stroke="#fff" stroke-width="1.4" opacity=".8"/>
+              </g>
+            </defs>
+            <image id="airport-background-image" href="{{ url_for('static', filename='images/airport-background.png') }}" x="0" y="0" width="1000" height="523.948" preserveAspectRatio="none"/>
+
+            <rect width="1000" height="560" fill="#9dce83"/>
+            <rect width="1000" height="560" fill="url(#grass-dots)" opacity=".7"/>
+            <rect x="14" y="14" width="972" height="532" rx="22" fill="#a9d68f" stroke="#82b675" stroke-width="2"/>
+
+            <g aria-label="Airport access roads">
+              <path d="M18 505H982v43H18zM18 122h38v365H18zM944 122h38v365h-38z" fill="url(#road-surface)" stroke="#eff4e8" stroke-width="4"/>
+              <path d="M35 526H965" stroke="#f8e6a3" stroke-width="2.5" stroke-dasharray="24 17"/>
+              <path d="M37 139v333M963 139v333" stroke="#edf0d8" stroke-width="2" stroke-dasharray="15 13"/>
+              <path d="M58 495H934M58 127H934" stroke="#d7e5cd" stroke-width="5"/>
+              <rect x="195" y="511" width="160" height="29" rx="8" fill="#8f999c" stroke="#c4d2b2"/>
+              <path d="M207 526h136" stroke="#f5e5a5" stroke-width="2" stroke-dasharray="13 10"/>
+            </g>
+            <g aria-label="Landscape">
+              <ellipse cx="93" cy="266" rx="18" ry="74" fill="#8ac577"/>
+              <ellipse cx="930" cy="286" rx="22" ry="86" fill="#85c276"/>
+              <ellipse cx="870" cy="492" rx="44" ry="10" fill="#84c06f"/>
+              <ellipse cx="425" cy="492" rx="115" ry="10" fill="#87c371"/>
+              <ellipse cx="740" cy="124" rx="98" ry="8" fill="#86c371"/>
+            </g>
+
+            <g aria-label="Runway" data-map-stage="RUNWAY">
+              <rect x="30" y="28" width="940" height="90" rx="13" fill="#293642" stroke="#edf3df" stroke-width="4"/>
+              <rect x="48" y="39" width="904" height="68" rx="8" fill="#424f58"/>
+              <path d="M74 73H926" stroke="#f8f6df" stroke-width="3" stroke-dasharray="27 18"/>
+              <path d="M57 42v61M943 42v61" stroke="#f2f4f7" stroke-width="5" stroke-dasharray="8 7"/>
+              <path d="M67 47v52M933 47v52" stroke="#6fe0ed" stroke-width="3" stroke-dasharray="2 8"/>
+              <text x="78" y="66" class="map-dark-label">RUNWAY</text>
+              <text x="78" y="91" class="map-small light-label">ONE AIRCRAFT AT A TIME</text>
+              <g transform="translate(822 72)" style="color:#f7fbff"><use href="#plane-shape"/></g>
+            </g>
+
+            <path d="M48 138H940V238H48Z" fill="#c9d1d1" stroke="#f6f7e7" stroke-width="3"/>
+            <path d="M62 149H922V225H62Z" fill="#dce1dc" stroke="#aab9ba" stroke-width="2"/>
+            <path d="M72 187H910" stroke="#efc966" stroke-width="3" stroke-dasharray="13 10"/>
+            <path d="M205 145v82M366 145v82M527 145v82M688 145v82M849 145v82" stroke="#e9b64d" stroke-width="2"/>
+            <g class="stand-plane" transform="translate(260 186) rotate(-90)" style="color:#3990ff"><use href="#plane-shape"/></g>
+            <g class="stand-plane" transform="translate(420 186) rotate(-90)" style="color:#ff993b"><use href="#plane-shape"/></g>
+            <g class="stand-plane" transform="translate(580 186) rotate(-90)" style="color:#42bf7b"><use href="#plane-shape"/></g>
+            <text x="76" y="163" class="map-label">AIRCRAFT APRON · GATES</text>
+            <g class="map-callout" data-map-stage="RUNWAY">
+              <rect x="751" y="128" width="180" height="28" rx="14"/>
+              <text x="841" y="147" text-anchor="middle">Priority queue + runway mutex</text>
+            </g>
+
+            <path d="M96 235H936V500H96Z" fill="url(#terminal-floor)" stroke="#c79761" stroke-width="3"/>
+            <path d="M96 235H936V253H96Z" fill="#f3bd75"/>
+            <path d="M115 254H918v227H115z" fill="#fff7e8" stroke="#e7c89f" stroke-width="2"/>
+            <path d="M96 326H936M96 411H936" stroke="#e8c99e" stroke-width="2" stroke-dasharray="7 7"/>
+            <g data-map-stage="ARRIVAL_CHECKIN">
+              <rect x="112" y="442" width="130" height="27" rx="8" fill="#2479e7"/>
+              <text x="177" y="460" text-anchor="middle" class="map-white-label">ENTRANCE</text>
+              <path d="M242 454H300" stroke="#368bff" stroke-width="4" marker-end="url(#arrow-blue)"/>
+              <text x="272" y="439" text-anchor="middle" class="map-small">Passenger flow</text>
+              <rect x="282" y="322" width="194" height="103" rx="12" fill="#eaf3ff" stroke="#91acd0" stroke-width="2"/>
+              <text x="295" y="343" class="map-label">CHECK-IN · FCFS / RR</text>
+              <g class="counter"><rect x="298" y="360" width="47" height="44" rx="7"/><text x="321" y="388">C1</text><circle cx="335" cy="369" r="4" class="light-on"/></g>
+              <g class="counter"><rect x="355" y="360" width="47" height="44" rx="7"/><text x="378" y="388">C2</text><circle cx="392" cy="369" r="4" class="light-on"/></g>
+              <g class="counter"><rect x="412" y="360" width="47" height="44" rx="7"/><text x="435" y="388">C3</text><circle cx="449" cy="369" r="4" class="light-on"/></g>
+              <rect x="280" y="298" width="184" height="24" rx="12" class="concept-blue"/>
+              <text x="372" y="315" text-anchor="middle">1 · FCFS / Round Robin</text>
+            </g>
+
+            <g data-map-stage="SECURITY">
+              <rect x="495" y="307" width="190" height="150" rx="12" fill="#fff0eb" stroke="#e09c8b" stroke-width="2"/>
+              <text x="509" y="329" class="map-label">SECURITY · MULTILEVEL QUEUE</text>
+              <rect x="509" y="340" width="162" height="28" rx="7" fill="#ffddd0" stroke="#e9a687"/>
+              <text x="521" y="359" class="map-small">SECURITY · CREW</text><circle cx="649" cy="354" r="5" fill="#fa9a3e"/>
+              <rect x="509" y="376" width="162" height="28" rx="7" fill="#f2ddff" stroke="#c9abe2"/>
+              <text x="521" y="395" class="map-small">SECURITY · BUSINESS</text><circle cx="649" cy="390" r="5" fill="#a65bd1"/>
+              <rect x="509" y="412" width="162" height="28" rx="7" fill="#dceaff" stroke="#91b4e6"/>
+              <text x="521" y="431" class="map-small">SECURITY · ECONOMY</text><circle cx="649" cy="426" r="5" fill="#3974c6"/>
+              <rect x="506" y="282" width="174" height="24" rx="12" class="concept-blue"/>
+              <text x="593" y="299" text-anchor="middle">2 · Multilevel queue + aging</text>
+            </g>
+
+            <g data-map-stage="BOARDING">
+              <rect x="710" y="307" width="205" height="150" rx="12" fill="#e8f4ff" stroke="#87acd8" stroke-width="2"/>
+              <text x="724" y="329" class="map-label">BOARDING · GATES</text>
+              <g class="gate"><rect x="727" y="347" width="52" height="83" rx="8"/><text x="753" y="370">G1</text><circle cx="741" cy="393" r="4"/><circle cx="753" cy="393" r="4"/><circle cx="765" cy="393" r="4"/></g>
+              <g class="gate"><rect x="786" y="347" width="52" height="83" rx="8"/><text x="812" y="370">G2</text><circle cx="800" cy="393" r="4"/><circle cx="812" cy="393" r="4"/><circle cx="824" cy="393" r="4"/></g>
+              <g class="gate"><rect x="845" y="347" width="52" height="83" rx="8"/><text x="871" y="370">G3</text><circle cx="859" cy="393" r="4"/><circle cx="871" cy="393" r="4"/><circle cx="883" cy="393" r="4"/></g>
+              <rect x="724" y="282" width="186" height="24" rx="12" class="concept-green"/>
+              <text x="817" y="299" text-anchor="middle">3 · Counting semaphore</text>
+            </g>
+
+            <g data-map-stage="BAGGAGE">
+              <rect x="123" y="268" width="74" height="196" rx="12" fill="#e9edf0" stroke="#8195a3" stroke-width="2"/>
+              <text x="160" y="286" class="map-label" text-anchor="middle">BAGGAGE</text>
+              <text x="160" y="299" class="map-small" text-anchor="middle">BELT</text>
+              <g class="belt-slots"><rect x="135" y="306" width="49" height="20" rx="6"/><rect x="135" y="332" width="49" height="20" rx="6"/><rect x="135" y="358" width="49" height="20" rx="6"/><rect x="135" y="384" width="49" height="20" rx="6"/><rect x="135" y="410" width="49" height="20" rx="6"/><rect x="135" y="436" width="49" height="20" rx="6"/></g>
+              <rect x="112" y="244" width="164" height="22" rx="11" class="concept-green"/>
+              <text x="194" y="259" text-anchor="middle">4 · Producer–consumer · 6 slots</text>
+            </g>
+
+            <g data-map-stage="FLIGHT_BOARD">
+              <rect x="700" y="432" width="214" height="52" rx="9" fill="#24498a" stroke="#183973" stroke-width="2"/>
+              <text x="715" y="451" class="map-white-label">FLIGHT INFORMATION BOARD</text>
+              <text id="board-g1" x="715" y="472" class="map-board-time">G1  10:30</text>
+              <text id="board-g2" x="802" y="472" class="map-board-time">G2  10:45</text>
+              <path d="M384 423C430 470 650 454 699 460M615 447C664 466 690 477 699 470" class="shared-data-arrow"/>
+            </g>
+
+            <path d="M440 235V292" stroke="#6b9fe0" stroke-width="3" marker-end="url(#arrow-blue)"/>
+            <path d="M600 235V279" stroke="#6b9fe0" stroke-width="3" marker-end="url(#arrow-blue)"/>
+            <path d="M808 235V278" stroke="#6b9fe0" stroke-width="3" marker-end="url(#arrow-blue)"/>
+            <g class="tower">
+              <circle cx="54" cy="205" r="27" fill="#70a9d8" stroke="#fff" stroke-width="4"/>
+              <rect x="43" y="202" width="22" height="24" rx="5" fill="#f2f7fb"/>
+              <path d="M47 207h14M47 213h14" stroke="#5d91bc" stroke-width="2"/>
+              <path d="M40 232h28l-5 13H45Z" fill="#8bb27c"/>
+              <text x="18" y="256" class="map-small">CONTROL TOWER</text>
+            </g>
+            <use href="#tree" x="48" y="300"/><use href="#tree" x="48" y="354"/>
+            <use href="#tree" x="955" y="274"/><use href="#tree" x="955" y="326"/>
+            <use href="#tree" x="955" y="380"/><use href="#tree" x="940" y="510"/>
+
+            <g id="resource-indicators" aria-label="Live airport resource indicators"></g>
+            <g id="moving-entities" aria-label="Live simulated passengers and aircraft"></g>
+            <g id="entity-tooltip" class="entity-tooltip" visibility="hidden">
+              <rect width="140" height="29" rx="8"/>
+              <text x="10" y="19"></text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <aside class="process-panel" aria-label="Simulation process details">
+        <div class="panel-heading">
+          <div>
+            <h1>Simulation Process</h1>
+          </div>
+          <span id="status-pill" class="status-pill status-setup">SETUP</span>
+        </div>
+        <div class="panel-stage">
+          <div class="stage-number" id="step-number">01</div>
+          <div>
+            <span class="eyebrow">CURRENT STEP</span>
+            <h2 id="stage-name">Entrance + Check-in</h2>
+            <p id="algorithm-name">FCFS / Round Robin</p>
+          </div>
+        </div>
+        <div class="loaded-count">
+          <span>Passengers loaded</span>
+          <strong><span id="spawned-count">0</span><small> / <span id="total-count">0</span></small></strong>
+        </div>
+        <div class="progress-block">
+          <div class="progress-label"><span>Stage progress</span><strong id="progress-value">0%</strong></div>
+          <div class="progress-track" role="progressbar" aria-label="Active stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+            <span id="progress-fill"></span>
+          </div>
+        </div>
+
+        <section class="table-section" aria-labelledby="table-title">
+          <div class="section-title">
+            <h3 id="table-title">Passengers Queue</h3>
+            <span id="queue-count">0 rows</span>
+          </div>
+          <div class="table-scroll" id="table-scroll">
+            <table>
+              <thead>
+                <tr><th scope="col">Order /<br>Queue</th><th scope="col">Passenger<br>ID</th><th scope="col">Arrival</th><th scope="col">Waiting</th><th scope="col">Service status</th></tr>
+              </thead>
+              <tbody id="passenger-rows">
+                <tr class="empty-row"><td colspan="5">Start a simulation to load passengers.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="panel-actions">
+          <button id="pause-button" class="button button-secondary" disabled>Pause</button>
+          <button id="step-button" class="button button-secondary" disabled>Step Forward</button>
+          <button id="continue-button" class="button button-primary" hidden>Continue to next step <span aria-hidden="true">→</span></button>
+          <button id="restart-button" class="button button-quiet" disabled>Restart</button>
+        </div>
+        <details class="event-details">
+          <summary>Simulation event log <span id="event-count">0</span></summary>
+          <ol id="event-list" class="event-list"><li>Events appear here as the backend advances.</li></ol>
+        </details>
+      </aside>
+    </main>
+
+    <section class="metrics-strip" aria-label="Simulation controls">
+      <div class="metric-actions">
+        <label for="speed-select">Speed</label>
+        <select id="speed-select" disabled aria-label="Simulation speed">
+          <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+        <label for="spawn-select">Spawn event</label>
+        <select id="spawn-select" disabled aria-label="Aircraft type to spawn">
+          <option value="CARGO">Cargo</option><option value="EMERGENCY">Emergency</option><option value="MEDICAL">Emergency Medical</option>
+        </select>
+        <button id="spawn-button" class="button button-secondary" disabled>Spawn</button>
+        <button id="compare-button" class="button button-quiet">Compare algorithms</button>
+        <button id="main-menu-button" class="button button-quiet">Main Menu</button>
+      </div>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <dialog id="compare-dialog" class="compare-dialog">
+      <form method="dialog">
+        <div class="dialog-heading"><div><span class="eyebrow">SAME WORKLOAD · SIX POLICIES</span><h2>Algorithm comparison</h2></div><button class="dialog-close" aria-label="Close comparison">×</button></div>
+        <p>Every policy is evaluated against the same seeded arrivals and service times.</p>
+        <div class="comparison-table-wrap"><table class="comparison-table"><thead><tr><th>Algorithm</th><th>Avg wait</th><th>Avg turnaround</th><th>Avg response</th><th>Throughput</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
+        <div class="dialog-actions"><button class="button button-primary">Done</button></div>
+      </form>
+    </dialog>
+  </div>
+  <script id="airport-layout-data" type="application/json">{{ airport_layout|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

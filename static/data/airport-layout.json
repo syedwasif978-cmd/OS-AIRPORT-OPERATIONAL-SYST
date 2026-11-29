@@ -1,0 +1,103 @@
+{
+  "image": {
+    "width": 1733,
+    "height": 908,
+    "mapWidth": 1000
+  },
+  "entrance": {
+    "origin": [0.135, 0.79],
+    "columns": 8,
+    "step": [0.013, 0.014]
+  },
+  "arrivalLine": {
+    "origin": [0.18, 0.945],
+    "columns": 100,
+    "step": [0.0078, 0]
+  },
+  "checkinQueue": {
+    "C1": { "origin": [0.265, 0.69], "columns": 7, "step": [0.023, -0.024] },
+    "C2": { "origin": [0.455, 0.69], "columns": 7, "step": [0.023, -0.024] },
+    "C3": { "origin": [0.645, 0.69], "columns": 7, "step": [0.023, -0.024] }
+  },
+  "checkinCounter": [[0.32, 0.635], [0.5, 0.635], [0.68, 0.635]],
+  "exteriorWait": {
+    "center": [0.6025, 0.85],
+    "columns": 50,
+    "columnStep": 0.014,
+    "rowStep": 0.027
+  },
+  "securityQueue": {
+    "CREW": { "origin": [0.235, 0.56], "columns": 3, "step": [0.035, 0.028] },
+    "BUSINESS": { "origin": [0.445, 0.56], "columns": 3, "step": [0.035, 0.028] },
+    "ECONOMY": { "origin": [0.655, 0.56], "columns": 3, "step": [0.035, 0.028] }
+  },
+  "securityScanner": {
+    "CREW": [0.32, 0.485],
+    "BUSINESS": [0.52, 0.485],
+    "ECONOMY": [0.72, 0.485]
+  },
+  "securityHolding": {
+    "CREW": { "origin": [0.215, 0.46], "columns": 7, "step": [0.026, -0.009] },
+    "BUSINESS": { "origin": [0.418, 0.46], "columns": 7, "step": [0.026, -0.009] },
+    "ECONOMY": { "origin": [0.62, 0.46], "columns": 7, "step": [0.026, -0.009] }
+  },
+  "gateQueue": {
+    "G1": { "origin": [0.295, 0.37], "columns": 3, "step": [0.035, -0.03] },
+    "G2": { "origin": [0.475, 0.37], "columns": 3, "step": [0.035, -0.03] },
+    "G3": { "origin": [0.655, 0.37], "columns": 3, "step": [0.035, -0.03] }
+  },
+  "gateProcessing": {
+    "G1": { "origin": [0.32, 0.33], "columns": 3, "step": [0.02, 0.012] },
+    "G2": { "origin": [0.50, 0.33], "columns": 3, "step": [0.02, 0.012] },
+    "G3": { "origin": [0.68, 0.33], "columns": 3, "step": [0.02, 0.012] }
+  },
+  "gateIndicators": {
+    "G1": [[0.317, 0.297], [0.334, 0.297], [0.351, 0.297]],
+    "G2": [[0.495, 0.297], [0.512, 0.297], [0.529, 0.297]],
+    "G3": [[0.693, 0.297], [0.710, 0.297], [0.727, 0.297]]
+  },
+  "baggageBelt": {
+    "origin": [0.09, 0.34],
+    "columns": 1,
+    "step": [0, 0.029]
+  },
+  "baggageLoader": [0.09, 0.53],
+  "baggageLoad": [0.2, 0.34],
+  "staff": {
+    "checkin": [[0.32, 0.605], [0.5, 0.605], [0.68, 0.605]],
+    "security": [0.52, 0.52],
+    "gate": [0.72, 0.39],
+    "baggage": [0.12, 0.59],
+    "board": [0.68, 0.5]
+  },
+  "aircraftBay": [[0.305, 0.165], [0.495, 0.165], [0.685, 0.165]],
+  "emergencyBay": [0.915, 0.15],
+  "runwayEntry": [0.93, 0.105],
+  "runwayTakeoffStart": [0.91, 0.075],
+  "runwayExit": [0.09, 0.075],
+  "entrance": [[0.135, 0.79]],
+  "navigation": {
+    "gridSize": 5,
+    "walkableRegions": [
+      { "name": "terminal-pedestrian-floor", "bounds": [130, 130, 975, 390] },
+      { "name": "entrance-access", "bounds": [122, 378, 180, 495] },
+      { "name": "exterior-queue-walkway", "bounds": [140, 440, 260, 465] },
+      { "name": "exterior-waiting-area", "bounds": [230, 410, 975, 480] },
+      { "name": "bottom-arrival-road", "bounds": [25, 482, 975, 506] }
+    ],
+    "restrictedAreas": [
+      { "name": "baggage-belt-machinery", "bounds": [74, 145, 112, 360] },
+      { "name": "entrance-tree", "bounds": [196, 410, 224, 438] },
+      { "name": "waiting-queue-tree-west", "bounds": [248, 412, 274, 438] },
+      { "name": "waiting-queue-tree-middle-west", "bounds": [438, 412, 464, 438] },
+      { "name": "waiting-queue-tree-middle-east", "bounds": [658, 412, 684, 438] },
+      { "name": "waiting-queue-tree-east", "bounds": [932, 412, 958, 438] },
+      { "name": "checkin-counter-c1", "bounds": [280, 337, 365, 355] },
+      { "name": "checkin-counter-c2", "bounds": [460, 337, 545, 355] },
+      { "name": "checkin-counter-c3", "bounds": [640, 337, 725, 355] },
+      { "name": "security-scanner-crew", "bounds": [290, 260, 350, 278] },
+      { "name": "security-scanner-business", "bounds": [490, 260, 550, 278] },
+      { "name": "security-scanner-economy", "bounds": [690, 260, 750, 278] }
+    ]
+  }
+}
