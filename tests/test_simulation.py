@@ -604,9 +604,14 @@ class SimulationTests(unittest.TestCase):
             if stage_id == "BAGGAGE":
                 self.assertEqual(state["resources"]["baggage_buffer"]["occupancy"], 0)
                 self.assertTrue(all(bag["status"] == "LOADED" for bag in state["bags"]))
+                self.assertIn("producer_state", state["baggage_demo"])
+                self.assertIn("consumer_state", state["baggage_demo"])
+                self.assertTrue(all(bag["lifecycle"] == "COMPLETED" for bag in state["bags"]))
             if stage_id == "FLIGHT_BOARD":
                 self.assertEqual(state["flight_board"]["G1"], "11:20")
                 self.assertIsNone(state["resources"]["flight_board_mutex_owner"])
+                self.assertEqual(state["race_demo"]["phase"], "MUTEX")
+                self.assertEqual(state["race_demo"]["updated_value"], "11:20")
             if stage_index < len(expected_stages) - 1:
                 state = self.engine.continue_stage()
                 self.assertEqual(state["active_stage_index"], stage_index + 1)

@@ -608,6 +608,103 @@ body {
 }
 .panel-actions { flex-wrap: wrap; }
 .panel-actions #step-button { flex: 0 0 auto; }
+.stage-os-view {
+  margin: 0 8px 7px;
+  padding: 7px;
+  border: 1px solid #b9cee9;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #fafdff, #edf4ff);
+  font-size: 8px;
+}
+.stage-os-view[hidden] { display: none; }
+.os-view-heading,
+.semaphore-row,
+.race-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.os-view-heading h3 { margin: 0; color: #244d90; font-size: 9px; }
+.os-view-heading > span {
+  border-radius: 10px;
+  padding: 2px 6px;
+  background: #dceaff;
+  color: #1c5da9;
+  font-weight: 850;
+}
+.process-state-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 5px 0;
+}
+.process-state-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid #d4e1f3;
+  border-radius: 6px;
+  padding: 4px;
+  background: #fff;
+}
+.process-state-grid span { color: #74849d; }
+.process-state-grid strong { color: #215394; }
+.buffer-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+}
+.buffer-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid #bdcce2;
+  border-radius: 5px;
+  padding: 3px 1px;
+  background: #fff;
+  color: #7b8aa1;
+}
+.buffer-slot.occupied {
+  border-color: #4f92dd;
+  background: #dfeeff;
+  color: #1d579d;
+}
+.buffer-slot strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 7px; }
+.semaphore-row { margin-top: 5px; color: #667997; }
+.semaphore-row strong { color: #1d5da8; }
+.board-record {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  gap: 4px;
+  margin: 5px 0;
+  border: 1px solid #ced9ed;
+  border-radius: 6px;
+  padding: 5px;
+  background: #fff;
+}
+.board-record div { display: flex; flex-direction: column; }
+.board-record strong { color: #244d90; }
+.board-record span { color: #7a8aa2; }
+.race-processes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.race-processes div {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d4e1f3;
+  border-radius: 6px;
+  padding: 4px;
+  background: #fff;
+}
+.race-processes strong { color: #244d90; }
+.race-processes span { color: #667997; }
+.race-result { margin-top: 5px; color: #667997; }
+.race-result b { color: #1d5da8; }
 .passenger-entity { transform-box: fill-box; transform-origin: center; }
 .passenger-entity.processing .body { stroke: #ffd54b; stroke-width: 2; }
 

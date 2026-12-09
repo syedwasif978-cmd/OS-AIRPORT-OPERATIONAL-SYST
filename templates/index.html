@@ -234,6 +234,35 @@
             <span id="progress-fill"></span>
           </div>
         </div>
+        <section id="baggage-visualization" class="stage-os-view" hidden aria-label="Baggage producer-consumer visualization">
+          <div class="os-view-heading"><h3>Baggage synchronization</h3><span id="bag-buffer-count">0 / 6</span></div>
+          <div class="process-state-grid">
+            <div><span>Producer</span><strong id="bag-producer-state">READY</strong></div>
+            <div><span>Consumer</span><strong id="bag-consumer-state">READY</strong></div>
+            <div><span>Mutex</span><strong id="bag-mutex-state">UNLOCKED</strong></div>
+          </div>
+          <div class="buffer-row" id="bag-buffer-slots" aria-label="Baggage buffer slots"></div>
+          <div class="semaphore-row">
+            <span>Empty slots <strong id="bag-empty-slots">6</strong></span>
+            <span>Available items <strong id="bag-available-items">0</strong></span>
+          </div>
+        </section>
+        <section id="race-visualization" class="stage-os-view" hidden aria-label="Flight board race and mutex visualization">
+          <div class="os-view-heading"><h3>Shared flight board</h3><span id="race-phase">RACE</span></div>
+          <div class="board-record">
+            <strong>Flight YA-204</strong>
+            <div><span>Gate G1</span><b id="board-g1-value">10:30</b></div>
+            <div><span>Mutex</span><b id="race-mutex-state">UNLOCKED</b></div>
+          </div>
+          <div class="race-processes" id="race-processes">
+            <div><strong>Staff A</strong><span>READY · Waiting</span></div>
+            <div><strong>Staff B</strong><span>READY · Waiting</span></div>
+          </div>
+          <div class="race-result">
+            <span>Race: <b id="race-actual">10:50</b></span>
+            <span>Mutex: <b id="race-mutex-result">11:20</b></span>
+          </div>
+        </section>
 
         <section class="table-section" aria-labelledby="table-title">
           <div class="section-title">

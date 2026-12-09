@@ -135,6 +135,27 @@ class SimulationEngine:
             "flight_board": {"G1": "10:30", "G2": "10:45", "G3": "11:00"},
             "race_events": [],
             "race_event_index": 0,
+            "baggage_demo": {
+                "producer_state": "READY",
+                "consumer_state": "READY",
+                "mutex_owner": None,
+                "waiting_processes": [],
+                "active_bag_id": None,
+            },
+            "race_demo": {
+                "phase": "RACE",
+                "mutex_owner": None,
+                "waiting_processes": [],
+                "processes": {
+                    "Staff A": {"state": "READY", "operation": "Waiting", "field": "G1"},
+                    "Staff B": {"state": "READY", "operation": "Waiting", "field": "G1"},
+                },
+                "previous_value": "10:30",
+                "updated_value": "10:30",
+                "expected_result": "11:20",
+                "actual_result": "10:50",
+                "lost_update": False,
+            },
             "completed_stages": [],
             "random_spawn_at": None,
             "last_poll": time.monotonic(),
@@ -280,6 +301,7 @@ class SimulationEngine:
                     "owner_passenger_id": passenger["id"],
                     "bag_type": "carry-on",
                     "status": "CREATED",
+                    "lifecycle": "CREATED",
                     "producer_id": None,
                     "consumer_id": None,
                     "x": 0.0,
@@ -1223,6 +1245,11 @@ class SimulationEngine:
         self.baggage_produce_clock += seconds
         self.baggage_consume_clock += seconds
         bags = self.state["bags"]
+        demo = self.state["baggage_demo"]
+        demo["producer_state"] = "READY"
+        demo["consumer_state"] = "READY"
+        demo["mutex_owner"] = self.baggage_buffer.snapshot()["mutex_owner"]
+        demo["waiting_processes"] = []
         loaded = sum(1 for bag in bags if bag["status"] == "LOADED")
         if self.baggage_producer_active_id is not None:
             produced_bag = next(
@@ -1240,6 +1267,7 @@ class SimulationEngine:
             )
             if bag["status"] == "LOADING" and bag["movement_state"] == "idle":
                 bag["status"] = "LOADED"
+                bag["lifecycle"] = "COMPLETED"
                 bag["visible"] = False
                 self._log(
                     "BAG_LOADED",
@@ -1256,6 +1284,16 @@ class SimulationEngine:
             self.baggage_produce_clock = 0.0
             bag = next((item for item in bags if item["status"] == "CREATED"), None)
             if bag is not None:
+                bag["lifecycle"] = "WAITING_FOR_BUFFER"
+                bag["status"] = "CREATED"
+                demo["producer_state"] = "RUNNING"
+                demo["active_bag_id"] = bag["id"]
+                self._log(
+                    "PRODUCER_REQUEST",
+                    f"Producer {demo['active_bag_id']} requested an empty-slot permit.",
+                    bag["id"],
+                    "BELT",
+                )
                 occupied_slots = {
                     item["buffer_position"]
                     for item in bags
@@ -1270,6 +1308,9 @@ class SimulationEngine:
                     None,
                 )
                 if not self.baggage_buffer.produce(bag["id"]):
+                    bag["lifecycle"] = "WAITING_FOR_BUFFER"
+                    demo["producer_state"] = "WAITING"
+                    demo["waiting_processes"] = ["PRODUCER"]
                     self._log(
                         "PRODUCER_BLOCKED",
                         "Belt buffer is full; loader waits for an empty-slot permit.",
@@ -1279,7 +1320,9 @@ class SimulationEngine:
                 else:
                     if available_slot is None:
                         raise AssertionError("Buffer accepted a bag without an available belt slot.")
+                    demo["mutex_owner"] = "producer"
                     bag["status"] = "IN_BUFFER"
+                    bag["lifecycle"] = "AVAILABLE_FOR_CONSUMPTION"
                     bag["producer_id"] = "S-LOADER-01"
                     bag["buffer_position"] = available_slot
                     bag["x"], bag["y"] = airport_point("baggageLoader")
@@ -1289,9 +1332,12 @@ class SimulationEngine:
                     bag["movement_state"] = "belt_moving"
                     bag["visible"] = True
                     self.baggage_producer_active_id = bag["id"]
+                    demo["mutex_owner"] = None
+                    demo["producer_state"] = "RUNNING"
                     self._log(
                         "BAG_PRODUCED",
-                        f"{bag['id']} acquired an empty-slot permit and moved toward buffer slot {available_slot + 1}.",
+                        f"Producer acquired mutex; {bag['id']} inserted in slot {available_slot + 1}; occupancy is "
+                        f"{self.baggage_buffer.snapshot()['occupancy']}/{self.baggage_buffer.capacity}.",
                         bag["id"],
                         "BELT",
                     )
@@ -1317,6 +1363,8 @@ class SimulationEngine:
             )
             if bag_id is None:
                 if loaded < len(bags):
+                    demo["consumer_state"] = "WAITING"
+                    demo["waiting_processes"].append("CONSUMER")
                     self._log(
                         "CONSUMER_BLOCKED",
                         "Handler waits for an available item permit and a bag to reach its belt slot.",
@@ -1325,14 +1373,19 @@ class SimulationEngine:
             else:
                 bag = next(item for item in bags if item["id"] == bag_id)
                 bag["status"] = "LOADING"
+                bag["lifecycle"] = "MOVING_TO_DESTINATION"
                 bag["consumer_id"] = "S-HANDLER-01"
                 bag["buffer_position"] = None
                 bag["target_x"], bag["target_y"] = airport_point("baggageLoad")
                 bag["movement_state"] = "belt_moving"
                 self.baggage_consumer_active_id = bag_id
+                demo["consumer_state"] = "RUNNING"
+                demo["mutex_owner"] = None
+                demo["active_bag_id"] = bag_id
                 self._log(
                     "BAG_CONSUMED",
-                    f"{bag_id} acquired the item permit and moved from the bounded buffer for loading.",
+                    f"Consumer acquired mutex and item permit; {bag_id} removed from buffer; "
+                    f"occupancy is {self.baggage_buffer.snapshot()['occupancy']}/{self.baggage_buffer.capacity}.",
                     bag_id,
                     "BELT",
                 )
@@ -1352,6 +1405,7 @@ class SimulationEngine:
 
     def _tick_flight_board(self):
         events = self.state["race_events"]
+        race_demo = self.state["race_demo"]
         while (
             self.state["race_event_index"] < len(events)
             and events[self.state["race_event_index"]]["at"]
@@ -1362,11 +1416,40 @@ class SimulationEngine:
             if event["type"] == "LOCK_ACQUIRED":
                 if self.board_mutex.acquire(event["staff"]):
                     self.state["resources"]["flight_board_mutex_owner"] = event["staff"]
+                    race_demo["mutex_owner"] = event["staff"]
+                    race_demo["phase"] = "MUTEX"
+                    race_demo["waiting_processes"] = [
+                        staff for staff in race_demo["processes"] if staff != event["staff"]
+                    ]
             elif event["type"] == "LOCK_RELEASED":
                 self.board_mutex.release(event["staff"])
                 self.state["resources"]["flight_board_mutex_owner"] = None
+                race_demo["mutex_owner"] = None
             if event["type"] in ("BOARD_WRITE", "RACE_LOST_UPDATE"):
+                race_demo["previous_value"] = (
+                    race_demo["updated_value"]
+                    if event["lock"] == "ON"
+                    else event["value"]
+                )
                 self.state["flight_board"]["G1"] = event["value"]
+                race_demo["updated_value"] = event["value"]
+            if event["type"] == "RACE_LOST_UPDATE":
+                race_demo["lost_update"] = True
+                race_demo["actual_result"] = event["value"]
+            process = race_demo["processes"].get(event["staff"])
+            if process:
+                if event["type"] in ("BOARD_READ",):
+                    process["state"] = "RUNNING"
+                    process["operation"] = "READ"
+                elif event["type"] in ("BOARD_WRITE", "RACE_LOST_UPDATE"):
+                    process["state"] = "COMPLETED" if event["lock"] == "ON" else "RUNNING"
+                    process["operation"] = "WRITE"
+                elif event["type"] == "LOCK_ACQUIRED":
+                    process["state"] = "RUNNING"
+                    process["operation"] = "CRITICAL SECTION"
+                elif event["type"] == "LOCK_RELEASED":
+                    process["state"] = "COMPLETED"
+                    process["operation"] = "LOCK RELEASED"
             self._log(
                 event["type"],
                 event["message"],
@@ -1669,6 +1752,13 @@ class SimulationEngine:
             }
         elif stage_id == "BAGGAGE":
             self.state["resources"]["baggage_buffer"] = self.baggage_buffer.snapshot()
+            self.state["baggage_demo"] = {
+                "producer_state": "READY",
+                "consumer_state": "READY",
+                "mutex_owner": None,
+                "waiting_processes": [],
+                "active_bag_id": None,
+            }
             self.state["stage_work"] = {
                 "planned_units": self.state["capacity"],
                 "completed_units": sum(
@@ -1680,6 +1770,21 @@ class SimulationEngine:
             self.state["race_event_index"] = 0
             self.state["flight_board"] = {"G1": "10:30", "G2": "10:45", "G3": "11:00"}
             self.board_mutex = Mutex()
+            self.state["resources"]["flight_board_mutex_owner"] = None
+            self.state["race_demo"] = {
+                "phase": "RACE",
+                "mutex_owner": None,
+                "waiting_processes": [],
+                "processes": {
+                    "Staff A": {"state": "READY", "operation": "Waiting", "field": "G1"},
+                    "Staff B": {"state": "READY", "operation": "Waiting", "field": "G1"},
+                },
+                "previous_value": "10:30",
+                "updated_value": "10:30",
+                "expected_result": "11:20",
+                "actual_result": "10:50",
+                "lost_update": False,
+            }
             self.state["stage_work"] = {
                 "planned_units": len(self.state["race_events"]),
                 "completed_units": 0,
@@ -2039,6 +2144,8 @@ class SimulationEngine:
                 "completed_stages": list(self.state["completed_stages"]),
                 "resources": copy.deepcopy(self.state["resources"]),
                 "flight_board": copy.deepcopy(self.state["flight_board"]),
+                "baggage_demo": copy.deepcopy(self.state["baggage_demo"]),
+                "race_demo": copy.deepcopy(self.state["race_demo"]),
                 "metrics": passenger_metrics(passengers, completed_only=False),
                 "can_continue": self.state["trial_status"] == "CHECKPOINT"
                 and self.state["active_stage_index"] < len(STAGES) - 1,

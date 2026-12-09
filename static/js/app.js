@@ -32,6 +32,21 @@ const elements = {
   toast: document.querySelector("#toast"),
   compareDialog: document.querySelector("#compare-dialog"),
   comparisonRows: document.querySelector("#comparison-rows"),
+  baggageView: document.querySelector("#baggage-visualization"),
+  bagBufferCount: document.querySelector("#bag-buffer-count"),
+  bagProducerState: document.querySelector("#bag-producer-state"),
+  bagConsumerState: document.querySelector("#bag-consumer-state"),
+  bagMutexState: document.querySelector("#bag-mutex-state"),
+  bagBufferSlots: document.querySelector("#bag-buffer-slots"),
+  bagEmptySlots: document.querySelector("#bag-empty-slots"),
+  bagAvailableItems: document.querySelector("#bag-available-items"),
+  raceView: document.querySelector("#race-visualization"),
+  racePhase: document.querySelector("#race-phase"),
+  boardG1Value: document.querySelector("#board-g1-value"),
+  raceMutexState: document.querySelector("#race-mutex-state"),
+  raceProcesses: document.querySelector("#race-processes"),
+  raceActual: document.querySelector("#race-actual"),
+  raceMutexResult: document.querySelector("#race-mutex-result"),
 };
 
 const airportLayout = JSON.parse(document.querySelector("#airport-layout-data").textContent);
@@ -600,6 +615,82 @@ function renderStageStrip(state) {
   });
 }
 
+function renderOSVisualization(state) {
+  const baggageActive = state.active_stage === "BAGGAGE";
+  const raceActive = state.active_stage === "FLIGHT_BOARD";
+  elements.baggageView.hidden = !baggageActive;
+  elements.raceView.hidden = !raceActive;
+
+  if (baggageActive) {
+    const buffer = state.resources?.baggage_buffer || {
+      capacity: 6,
+      occupancy: 0,
+      items: [],
+      empty_slots: 6,
+      available_items: 0,
+      mutex_owner: null,
+    };
+    const demo = state.baggage_demo || {};
+    elements.bagBufferCount.textContent = `${buffer.occupancy} / ${buffer.capacity}`;
+    elements.bagProducerState.textContent = demo.producer_state || "READY";
+    elements.bagConsumerState.textContent = demo.consumer_state || "READY";
+    elements.bagMutexState.textContent = buffer.mutex_owner
+      ? `LOCKED · ${buffer.mutex_owner}`
+      : demo.mutex_owner
+        ? `LOCKED · ${demo.mutex_owner}`
+        : "UNLOCKED";
+    elements.bagEmptySlots.textContent = String(buffer.empty_slots);
+    elements.bagAvailableItems.textContent = String(buffer.available_items);
+
+    const bagBySlot = new Map(
+      (state.bags || [])
+        .filter((bag) => bag.status === "IN_BUFFER" && Number.isInteger(bag.buffer_position))
+        .map((bag) => [bag.buffer_position, bag]),
+    );
+    const slotNodes = [];
+    for (let index = 0; index < buffer.capacity; index += 1) {
+      const slot = document.createElement("div");
+      const bag = bagBySlot.get(index);
+      slot.className = `buffer-slot ${bag ? "occupied" : "empty"}`;
+      const label = document.createElement("span");
+      label.textContent = `S${index + 1}`;
+      const value = document.createElement("strong");
+      value.textContent = bag ? bag.id : "EMPTY";
+      slot.append(label, value);
+      slotNodes.push(slot);
+    }
+    elements.bagBufferSlots.replaceChildren(...slotNodes);
+  }
+
+  if (raceActive) {
+    const race = state.race_demo || {};
+    const board = state.flight_board || {};
+    const owner = state.resources?.flight_board_mutex_owner || race.mutex_owner;
+    elements.racePhase.textContent = race.phase || "RACE";
+    elements.boardG1Value.textContent = board.G1 || "10:30";
+    elements.raceMutexState.textContent = owner ? `LOCKED · ${owner}` : "UNLOCKED";
+    const processNodes = [];
+    for (const [processId, process] of Object.entries(race.processes || {})) {
+      const row = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = processId;
+      const detail = document.createElement("span");
+      detail.textContent = `${process.state || "READY"} · ${process.operation || "Waiting"}`;
+      row.append(name, detail);
+      processNodes.push(row);
+    }
+    if (!processNodes.length) {
+      const row = document.createElement("div");
+      row.textContent = "Processes start when the stage begins.";
+      processNodes.push(row);
+    }
+    elements.raceProcesses.replaceChildren(...processNodes);
+    elements.raceActual.textContent = race.actual_result || "10:50";
+    elements.raceMutexResult.textContent =
+      race.phase === "MUTEX" && race.updated_value ? race.updated_value : "11:20";
+  }
+}
+
 function renderControls(state) {
   const active = Boolean(state.trial_id);
   const running = state.trial_status === "RUNNING";
@@ -654,6 +745,7 @@ function renderState(state) {
   );
   renderEvents(state.event_log || []);
   renderResources(state);
+  renderOSVisualization(state);
   renderStageStrip(state);
   renderControls(state);
 }
