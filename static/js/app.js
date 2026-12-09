@@ -47,6 +47,29 @@ const elements = {
   raceProcesses: document.querySelector("#race-processes"),
   raceActual: document.querySelector("#race-actual"),
   raceMutexResult: document.querySelector("#race-mutex-result"),
+  baggageDialog: document.querySelector("#baggage-dialog"),
+  raceDialog: document.querySelector("#race-dialog"),
+  popupProducerNode: document.querySelector("#popup-producer-node"),
+  popupConsumerNode: document.querySelector("#popup-consumer-node"),
+  popupProducerState: document.querySelector("#popup-producer-state"),
+  popupConsumerState: document.querySelector("#popup-consumer-state"),
+  popupBufferSlots: document.querySelector("#popup-buffer-slots"),
+  popupBaggageEntities: document.querySelector("#popup-baggage-entities"),
+  popupDestinationCount: document.querySelector("#popup-destination-count"),
+  popupBaggageSync: document.querySelector("#popup-baggage-sync"),
+  popupBaggageSummary: document.querySelector("#popup-baggage-summary"),
+  popupBaggageEvents: document.querySelector("#popup-baggage-events"),
+  popupProcessA: document.querySelector("#popup-process-a"),
+  popupProcessB: document.querySelector("#popup-process-b"),
+  popupG1Field: document.querySelector("#popup-g1-field"),
+  popupG1Value: document.querySelector("#popup-g1-value"),
+  popupG2Value: document.querySelector("#popup-g2-value"),
+  popupG3Value: document.querySelector("#popup-g3-value"),
+  popupLockVisual: document.querySelector("#popup-lock-visual"),
+  popupRaceSync: document.querySelector("#popup-race-sync"),
+  popupRaceActual: document.querySelector("#popup-race-actual"),
+  popupMutexActual: document.querySelector("#popup-mutex-actual"),
+  popupRaceEvents: document.querySelector("#popup-race-events"),
 };
 
 const airportLayout = JSON.parse(document.querySelector("#airport-layout-data").textContent);
@@ -691,6 +714,185 @@ function renderOSVisualization(state) {
   }
 }
 
+function appendDefinitionList(container, entries) {
+  container.replaceChildren();
+  for (const [label, value] of entries) {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.textContent = String(value);
+    row.append(term, description);
+    container.append(row);
+  }
+}
+
+function appendPopupEvents(container, events) {
+  container.replaceChildren();
+  if (!events.length) {
+    const item = document.createElement("li");
+    item.textContent = "Waiting for the simulation engine to emit an event.";
+    container.append(item);
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  [...events].reverse().slice(0, 30).forEach((event) => {
+    const item = document.createElement("li");
+    const time = document.createElement("time");
+    time.textContent = `${Number(event.simulation_time).toFixed(1)}s`;
+    const message = document.createElement("span");
+    message.textContent = event.entity_id ? `${event.entity_id}: ${event.message}` : event.message;
+    item.append(time, message);
+    fragment.append(item);
+  });
+  container.replaceChildren(fragment);
+}
+
+function renderBaggagePopup(state) {
+  if (!state.trial_id) return;
+  const buffer = state.resources?.baggage_buffer || {
+    capacity: 6,
+    occupancy: 0,
+    items: [],
+    empty_slots: 6,
+    available_items: 0,
+    mutex_owner: null,
+  };
+  const demo = state.baggage_demo || {};
+  const summary = state.baggage_summary || {
+    produced: 0,
+    inserted: 0,
+    consumed: 0,
+    completed: 0,
+    waiting: 0,
+    inside_buffer: 0,
+    associated_with_passengers: 0,
+    passengers: [],
+  };
+  const producerState = demo.producer_state || "READY";
+  const consumerState = demo.consumer_state || "READY";
+  elements.popupProducerState.textContent = producerState;
+  elements.popupConsumerState.textContent = consumerState;
+  elements.popupProducerNode.classList.toggle("active", producerState === "RUNNING");
+  elements.popupProducerNode.classList.toggle("waiting", ["WAITING", "BLOCKED"].includes(producerState));
+  elements.popupConsumerNode.classList.toggle("active", consumerState === "RUNNING");
+  elements.popupConsumerNode.classList.toggle("waiting", ["WAITING", "BLOCKED"].includes(consumerState));
+
+  const slotNodes = [];
+  const itemSlots = new Map(
+    (state.bags || [])
+      .filter((bag) => bag.status === "IN_BUFFER" && Number.isInteger(bag.buffer_position))
+      .map((bag) => [bag.buffer_position, bag]),
+  );
+  for (let index = 0; index < buffer.capacity; index += 1) {
+    const slot = document.createElement("div");
+    const bag = itemSlots.get(index);
+    slot.className = `popup-buffer-slot ${bag ? "occupied" : "empty"}`;
+    slot.innerHTML = `<span>S${index + 1}</span><strong>${bag ? bag.id : "EMPTY"}</strong>`;
+    slotNodes.push(slot);
+  }
+  elements.popupBufferSlots.replaceChildren(...slotNodes);
+
+  const bagNodes = [];
+  for (const [bagIndex, bag] of (state.bags || []).entries()) {
+    if (bag.status === "LOADED") continue;
+    const node = document.createElement("div");
+    node.className = "popup-bag";
+    node.title = `${bag.id} · ${bag.owner_passenger_id} · ${bag.lifecycle || bag.status}`;
+    node.dataset.status = bag.status;
+    node.textContent = bag.id;
+    if (bag.status === "IN_BUFFER" && Number.isInteger(bag.buffer_position)) {
+      node.style.setProperty("--bag-slot", String(bag.buffer_position));
+      node.classList.add("in-buffer");
+    } else if (bag.status === "LOADING") {
+      node.classList.add("moving-to-consumer");
+    } else if (bag.lifecycle === "WAITING_FOR_BUFFER") {
+      node.classList.add("waiting-for-buffer");
+    } else {
+      node.classList.add("at-producer");
+      const column = bagIndex % 5;
+      const row = Math.floor(bagIndex / 5);
+      node.style.left = `calc(7% + ${column * 11}%)`;
+      node.style.top = `${18 + row * 34}px`;
+    }
+    bagNodes.push(node);
+  }
+  elements.popupBaggageEntities.replaceChildren(...bagNodes);
+  elements.popupDestinationCount.textContent =
+    `${summary.completed} of ${summary.associated_with_passengers} associated passenger bags completed`;
+
+  appendDefinitionList(elements.popupBaggageSync, [
+    ["Capacity", buffer.capacity],
+    ["Occupied", buffer.occupancy],
+    ["Empty slots", buffer.empty_slots],
+    ["Available items", buffer.available_items],
+    ["Mutex", buffer.mutex_owner ? `LOCKED · ${buffer.mutex_owner}` : "UNLOCKED"],
+    ["Producer", producerState],
+    ["Consumer", consumerState],
+  ]);
+  appendDefinitionList(elements.popupBaggageSummary, [
+    ["Produced", summary.produced],
+    ["Inserted", summary.inserted],
+    ["Consumed", summary.consumed],
+    ["Completed", summary.completed],
+    ["Waiting", summary.waiting],
+    ["In buffer", summary.inside_buffer],
+    ["Passenger-associated", summary.associated_with_passengers],
+  ]);
+  const baggageEvents = (state.event_log || []).filter((event) =>
+    [
+      "BAG_CREATED",
+      "PRODUCER_REQUEST",
+      "PRODUCER_BLOCKED",
+      "BAG_PRODUCED",
+      "CONSUMER_BLOCKED",
+      "BAG_CONSUMED",
+      "BAG_REACHED_DESTINATION",
+      "BAG_LOADED",
+    ].includes(event.event_type),
+  );
+  appendPopupEvents(elements.popupBaggageEvents, baggageEvents);
+}
+
+function renderRacePopup(state) {
+  if (!state.trial_id) return;
+  const race = state.race_demo || {};
+  const board = state.flight_board || {};
+  const owner = state.resources?.flight_board_mutex_owner || race.mutex_owner;
+  elements.popupG1Value.textContent = board.G1 || "10:30";
+  elements.popupG2Value.textContent = board.G2 || "10:45";
+  elements.popupG3Value.textContent = board.G3 || "11:00";
+  elements.popupLockVisual.textContent = owner ? `MUTEX LOCKED · ${owner}` : "MUTEX UNLOCKED";
+  elements.popupLockVisual.classList.toggle("locked", Boolean(owner));
+
+  for (const [suffix, processId] of [["A", "Staff A"], ["B", "Staff B"]]) {
+    const lane = suffix === "A" ? elements.popupProcessA : elements.popupProcessB;
+    const process = (race.processes || {})[processId] || {};
+    lane.querySelector("small").textContent =
+      `${process.state || "READY"} · ${process.operation || "Waiting"}`;
+    lane.classList.toggle("active", process.state === "RUNNING");
+    lane.classList.toggle("waiting", process.state === "WAITING" || process.state === "BLOCKED");
+    lane.classList.toggle("locked", owner === processId);
+  }
+
+  appendDefinitionList(elements.popupRaceSync, [
+    ["Phase", race.phase || "RACE"],
+    ["Mutex owner", owner || "None"],
+    ["Waiting", (race.waiting_processes || []).join(", ") || "None"],
+    ["Lost update", race.lost_update ? "REPRODUCED" : "NOT YET"],
+    ["Actual result", race.actual_result || "10:50"],
+    ["Mutex result", race.expected_result || "11:20"],
+  ]);
+  elements.popupRaceActual.textContent = race.actual_result || "10:50";
+  elements.popupMutexActual.textContent =
+    race.phase === "MUTEX" ? (race.updated_value || "11:20") : "11:20";
+  const raceEvents = (state.event_log || []).filter((event) =>
+    ["BOARD_READ", "BOARD_WRITE", "RACE_LOST_UPDATE", "LOCK_ACQUIRED", "LOCK_RELEASED"]
+      .includes(event.event_type),
+  );
+  appendPopupEvents(elements.popupRaceEvents, raceEvents);
+}
+
 function renderControls(state) {
   const active = Boolean(state.trial_id);
   const running = state.trial_status === "RUNNING";
@@ -710,6 +912,11 @@ function renderControls(state) {
   elements.speed.disabled = !running && !paused;
   elements.spawn.disabled = !running && !paused;
   elements.spawnType.disabled = !running && !paused;
+  for (const id of ["baggage-popup-pause", "race-popup-pause"]) {
+    const button = document.querySelector(`#${id}`);
+    button.textContent = paused ? "Resume" : "Pause";
+    button.disabled = !(running || paused);
+  }
   elements.mainMenu.disabled = false;
   if (state.final_complete) {
     elements.start.disabled = false;
@@ -746,6 +953,8 @@ function renderState(state) {
   renderEvents(state.event_log || []);
   renderResources(state);
   renderOSVisualization(state);
+  renderBaggagePopup(state);
+  renderRacePopup(state);
   renderStageStrip(state);
   renderControls(state);
 }
@@ -898,5 +1107,88 @@ elements.compare.addEventListener("click", async () => {
 document.querySelector("#capacity").addEventListener("keydown", (event) => {
   if (event.key === "Enter") startSimulation();
 });
+
+function openSimulationPopup(dialog) {
+  if (!currentState?.trial_id) {
+    showToast("Start a simulation before opening an operating-system lab.");
+    return;
+  }
+  if (!dialog.open) dialog.showModal();
+  renderState(currentState);
+}
+
+document.querySelectorAll(".stage-popup-trigger").forEach((trigger) => {
+  const openPopup = () => {
+    const dialog = document.querySelector(`#${trigger.dataset.popup}`);
+    openSimulationPopup(dialog);
+  };
+  trigger.addEventListener("click", openPopup);
+  trigger.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openPopup();
+    }
+  });
+});
+
+document.querySelectorAll("[data-map-stage='BAGGAGE'], [data-map-stage='FLIGHT_BOARD']").forEach((node) => {
+  node.classList.add("stage-popup-trigger");
+  node.setAttribute("role", "button");
+  node.setAttribute("tabindex", "0");
+  const openPopup = () => openSimulationPopup(
+    node.dataset.mapStage === "BAGGAGE" ? elements.baggageDialog : elements.raceDialog,
+  );
+  node.addEventListener("click", openPopup);
+  node.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openPopup();
+    }
+  });
+});
+
+for (const dialog of [elements.baggageDialog, elements.raceDialog]) {
+  const closeButton = dialog.querySelector(".dialog-close");
+  closeButton.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  const minimizeButton = dialog.querySelector(".dialog-icon-button[id$='-minimize']");
+  if (minimizeButton) {
+    minimizeButton.addEventListener("click", () => {
+      dialog.classList.toggle("minimized");
+      minimizeButton.textContent = dialog.classList.contains("minimized") ? "□" : "−";
+    });
+  }
+}
+
+async function togglePopupPause(button) {
+  try {
+    const response = await post(
+      currentState?.trial_status === "PAUSED" ? "/api/resume" : "/api/pause",
+    );
+    renderState(response.state);
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+document.querySelector("#baggage-popup-pause").addEventListener("click", togglePopupPause);
+document.querySelector("#race-popup-pause").addEventListener("click", togglePopupPause);
+
+for (const buttonId of ["baggage-popup-step", "race-popup-step"]) {
+  document.querySelector(`#${buttonId}`).addEventListener("click", async () => {
+    if (currentState?.trial_status !== "PAUSED") {
+      showToast("Pause the simulation before stepping forward.");
+      return;
+    }
+    try {
+      const response = await post("/api/step");
+      renderState(response.state);
+    } catch (error) {
+      showToast(error.message);
+    }
+  });
+}
 
 refreshState();

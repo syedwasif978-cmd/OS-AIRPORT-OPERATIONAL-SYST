@@ -109,11 +109,10 @@ class NavigationTests(unittest.TestCase):
                     )
 
     def test_conflicting_exterior_queue_slots_move_to_clear_unique_standing_points(self):
-        blocked_slot = airport_point("exteriorWait", 40)
+        blocked_slot = airport_point("exteriorWait", 19)
         reserved = [
             airport_point("exteriorWait", index)
-            for index in range(100)
-            if index != 40
+            for index in range(20)
         ]
         safe_slot = safe_standing_point(
             blocked_slot,
@@ -147,7 +146,7 @@ class NavigationTests(unittest.TestCase):
             [14.0] * (len(points) - 1),
         )
 
-        engine.start_trial(100, seed=13)
+        engine.start_trial(20, seed=13)
         passengers = engine.state["passengers"]
         full_queue_points = []
         for position, passenger in enumerate(passengers):
@@ -155,7 +154,7 @@ class NavigationTests(unittest.TestCase):
             point = engine._exterior_wait_point(passenger)
             full_queue_points.append(point)
             validate_route([point])
-        self.assertEqual(len(set(full_queue_points)), 100)
+        self.assertEqual(len(set(full_queue_points)), 20)
         self.assertTrue(all(259 <= point[0] <= 946 for point in full_queue_points))
         self.assertTrue(all(438 <= point[1] <= 453 for point in full_queue_points))
 
@@ -200,17 +199,17 @@ class SimulationTests(unittest.TestCase):
         self.fail("Stage did not reach its completion checkpoint.")
 
     def test_capacity_validation_and_complete_passenger_table(self):
-        for invalid in (0, 101, True, 2.5):
+        for invalid in (0, 21, 101, True, 2.5):
             with self.subTest(capacity=invalid):
                 with self.assertRaises(ValueError):
                     self.engine.start_trial(invalid)
-        state = self.engine.start_trial(100, seed=13)
-        self.assertEqual(len(state["passengers"]), 100)
+        state = self.engine.start_trial(20, seed=13)
+        self.assertEqual(len(state["passengers"]), 20)
         self.assertEqual(
             [row["passenger_id"] for row in state["passengers"]],
-            [f"P{index:03d}" for index in range(1, 101)],
+            [f"P{index:03d}" for index in range(1, 21)],
         )
-        self.assertEqual(len({row["passenger_id"] for row in state["passengers"]}), 100)
+        self.assertEqual(len({row["passenger_id"] for row in state["passengers"]}), 20)
         self.assertTrue(
             all(row["service_status"] == "Outside Arrival Line" for row in state["passengers"])
         )
@@ -288,11 +287,11 @@ class SimulationTests(unittest.TestCase):
             all(item["status"] == "WAITING_AFTER_STEP_01" for item in self.engine.state["passengers"])
         )
 
-    def test_one_hundred_passengers_complete_checkin(self):
-        self.engine.start_trial(100, seed=13)
+    def test_twenty_passengers_complete_checkin(self):
+        self.engine.start_trial(20, seed=13)
         state = self.advance_to_checkpoint(max_advances=350)
         self.assertEqual(state["trial_status"], "CHECKPOINT")
-        self.assertEqual(state["completed_count"], 100)
+        self.assertEqual(state["completed_count"], 20)
         self.assertEqual(len(state["resources"]["counters"]), 1)
         self.assertTrue(
             all(
@@ -301,7 +300,7 @@ class SimulationTests(unittest.TestCase):
             )
         )
         queue_positions = [(row["x"], row["y"]) for row in state["passengers"]]
-        self.assertEqual(len(set(queue_positions)), 100)
+        self.assertEqual(len(set(queue_positions)), 20)
         for row in state["passengers"]:
             validate_route(row["movement"]["waypoints"])
 
@@ -352,7 +351,7 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(restarted["event_log"], [])
 
     def test_baggage_pipeline_runs_in_parallel_with_security(self):
-        state = self.engine.start_trial(40, seed=4)
+        state = self.engine.start_trial(20, seed=4)
         state = self.advance_to_checkpoint()
         self.assertEqual(state["active_stage"], "ARRIVAL_CHECKIN")
         self.engine.continue_stage()
@@ -607,6 +606,11 @@ class SimulationTests(unittest.TestCase):
                 self.assertIn("producer_state", state["baggage_demo"])
                 self.assertIn("consumer_state", state["baggage_demo"])
                 self.assertTrue(all(bag["lifecycle"] == "COMPLETED" for bag in state["bags"]))
+                self.assertEqual(state["baggage_summary"]["produced"], len(state["bags"]))
+                self.assertEqual(state["baggage_summary"]["inserted"], len(state["bags"]))
+                self.assertEqual(state["baggage_summary"]["consumed"], len(state["bags"]))
+                self.assertEqual(state["baggage_summary"]["completed"], len(state["bags"]))
+                self.assertEqual(state["baggage_summary"]["inside_buffer"], 0)
             if stage_id == "FLIGHT_BOARD":
                 self.assertEqual(state["flight_board"]["G1"], "11:20")
                 self.assertIsNone(state["resources"]["flight_board_mutex_owner"])

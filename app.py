@@ -118,7 +118,7 @@ def select():
 @app.get("/api/compare")
 def compare():
     try:
-        capacity = request.args.get("capacity", default=25, type=int)
+        capacity = request.args.get("capacity", default=20, type=int)
         seed = request.args.get("seed", default=None, type=int)
         return success({"comparison": engine.compare_algorithms(capacity, seed)})
     except ValueError as error:

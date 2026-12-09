@@ -42,6 +42,13 @@ def airport_point(name, index=0, lane=None):
         step_x, step_y = location["step"]
         x = origin_x + (index % columns) * step_x
         y = origin_y + (index // columns) * step_y
+    elif "center" in location:
+        columns = location["columns"]
+        row, column = divmod(index, columns)
+        center_x, center_y = location["center"]
+        row_size = columns
+        x = center_x + (column - (row_size - 1) / 2) * location["columnStep"]
+        y = center_y + (row - 0) * location["rowStep"]
     else:
         x, y = location
     return round(x * MAP_WIDTH, 2), round(y * MAP_HEIGHT, 2)

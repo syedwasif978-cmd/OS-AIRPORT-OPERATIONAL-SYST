@@ -93,7 +93,7 @@ All API responses use a JSON envelope: successful calls include `"ok": true`; in
 | `POST /api/speed` | Set `speed` to `0.5`, `1`, `2`, or `4`. |
 | `POST /api/spawn` | Add an aircraft with `aircraft_type`: `CARGO`, `EMERGENCY`, or `MEDICAL`. |
 | `POST /api/select` | Select an entity using its `entity_id`. |
-| `GET /api/compare?capacity=20&seed=42` | Compare six scheduling algorithms on a repeatable workload. Pass `capacity` from 1-20; although the route's omitted-parameter default is 25, that value fails engine validation. `seed` is optional. |
+| `GET /api/compare?capacity=20&seed=42` | Compare six scheduling algorithms on a repeatable workload. Pass `capacity` from 1-20. The omitted-parameter default is 20. `seed` is optional. |
 
 ## Repository map
 

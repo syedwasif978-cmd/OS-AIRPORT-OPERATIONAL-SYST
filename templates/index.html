@@ -42,9 +42,9 @@
       <i aria-hidden="true"></i>
       <div class="stage-step" data-stage-index="2"><span>3</span><strong>Boarding</strong><small>Semaphore</small></div>
       <i aria-hidden="true"></i>
-      <div class="stage-step" data-stage-index="3"><span>4</span><strong>Baggage Belt</strong><small>Producer–Consumer</small></div>
+      <div class="stage-step stage-popup-trigger" data-stage-index="3" data-popup="baggage-dialog" role="button" tabindex="0"><span>4</span><strong>Baggage Belt</strong><small>Producer–Consumer</small></div>
       <i aria-hidden="true"></i>
-      <div class="stage-step" data-stage-index="4"><span>5</span><strong>Flight Board</strong><small>Race + Mutex</small></div>
+      <div class="stage-step stage-popup-trigger" data-stage-index="4" data-popup="race-dialog" role="button" tabindex="0"><span>5</span><strong>Flight Board</strong><small>Race + Mutex</small></div>
       <i aria-hidden="true"></i>
       <div class="stage-step" data-stage-index="5"><span>6</span><strong>Runway</strong><small>Priority + Mutex</small></div>
     </nav>
@@ -317,6 +317,96 @@
         <div class="comparison-table-wrap"><table class="comparison-table"><thead><tr><th>Algorithm</th><th>Avg wait</th><th>Avg turnaround</th><th>Avg response</th><th>Throughput</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
         <div class="dialog-actions"><button class="button button-primary">Done</button></div>
       </form>
+    </dialog>
+    <dialog id="baggage-dialog" class="simulation-dialog baggage-dialog" aria-labelledby="baggage-dialog-title">
+      <div class="simulation-dialog-shell">
+        <header class="simulation-dialog-header">
+          <div><span class="eyebrow">STEP 04 · OPERATING SYSTEMS LAB</span><h2 id="baggage-dialog-title">Luggage Producer–Consumer</h2></div>
+          <div class="dialog-window-actions">
+            <button type="button" class="dialog-icon-button" id="baggage-minimize" aria-label="Minimize baggage simulation">−</button>
+            <button type="button" class="dialog-icon-button dialog-close" aria-label="Close baggage simulation">×</button>
+          </div>
+        </header>
+        <div class="simulation-dialog-content">
+          <main class="baggage-lab">
+            <section class="baggage-canvas" aria-label="Live baggage producer consumer canvas">
+              <div class="process-node producer-node" id="popup-producer-node"><span>CHECK-IN</span><strong>PRODUCER</strong><small id="popup-producer-state">READY</small></div>
+              <div class="conveyor-zone">
+                <div class="conveyor-direction" aria-hidden="true">➜</div>
+                <div id="popup-baggage-entities" class="popup-baggage-entities"></div>
+                <div id="popup-buffer-slots" class="popup-buffer-slots"></div>
+              </div>
+              <div class="process-node consumer-node" id="popup-consumer-node"><span>BAGGAGE DESK</span><strong>CONSUMER</strong><small id="popup-consumer-state">READY</small></div>
+              <div class="destination-node"><span>LOADING BAY</span><strong id="popup-destination-count">0 completed</strong></div>
+            </section>
+            <aside class="lab-support">
+              <section class="lab-panel">
+                <h3>Synchronization</h3>
+                <dl id="popup-baggage-sync" class="sync-grid"></dl>
+              </section>
+              <section class="lab-panel">
+                <h3>Baggage summary</h3>
+                <dl id="popup-baggage-summary" class="summary-grid"></dl>
+              </section>
+            </aside>
+          </main>
+          <footer class="lab-footer">
+            <div class="popup-controls">
+              <button type="button" id="baggage-popup-pause" class="button button-secondary">Pause</button>
+              <button type="button" id="baggage-popup-step" class="button button-secondary">Step Forward</button>
+            </div>
+            <section class="popup-event-panel"><h3>Live baggage events</h3><ol id="popup-baggage-events" class="popup-event-list"></ol></section>
+          </footer>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="race-dialog" class="simulation-dialog race-dialog" aria-labelledby="race-dialog-title">
+      <div class="simulation-dialog-shell">
+        <header class="simulation-dialog-header">
+          <div><span class="eyebrow">STEP 05 · OPERATING SYSTEMS LAB</span><h2 id="race-dialog-title">Race Condition + Mutex</h2></div>
+          <div class="dialog-window-actions">
+            <button type="button" class="dialog-icon-button" id="race-minimize" aria-label="Minimize race simulation">−</button>
+            <button type="button" class="dialog-icon-button dialog-close" aria-label="Close race simulation">×</button>
+          </div>
+        </header>
+        <div class="simulation-dialog-content">
+          <main class="race-lab">
+            <section class="race-process-lanes">
+              <div class="process-lane" id="popup-process-a"><span>PROCESS A</span><strong>Staff A</strong><small>READY · Waiting</small></div>
+              <div class="process-lane" id="popup-process-b"><span>PROCESS B</span><strong>Staff B</strong><small>READY · Waiting</small></div>
+            </section>
+            <section class="shared-board" id="popup-shared-board">
+              <h3>Flight Information Board</h3>
+              <dl>
+                <div><dt>Flight</dt><dd>YA-204</dd></div>
+                <div><dt id="popup-g1-field">G1</dt><dd id="popup-g1-value">10:30</dd></div>
+                <div><dt>G2</dt><dd id="popup-g2-value">10:45</dd></div>
+                <div><dt>G3</dt><dd id="popup-g3-value">11:00</dd></div>
+              </dl>
+              <div class="lock-visual" id="popup-lock-visual">MUTEX UNLOCKED</div>
+            </section>
+            <aside class="race-comparison">
+              <section class="lab-panel race-result-card" id="popup-race-card">
+                <h3>Race Condition</h3><strong id="popup-race-actual">10:50</strong><small>Lost update · actual result</small>
+              </section>
+              <section class="lab-panel mutex-result-card" id="popup-mutex-card">
+                <h3>Mutex Mode</h3><strong id="popup-mutex-actual">11:20</strong><small>Serialized · correct result</small>
+              </section>
+              <section class="lab-panel">
+                <h3>Execution</h3>
+                <dl id="popup-race-sync" class="sync-grid"></dl>
+              </section>
+            </aside>
+          </main>
+          <footer class="lab-footer">
+            <div class="popup-controls">
+              <button type="button" id="race-popup-pause" class="button button-secondary">Pause</button>
+              <button type="button" id="race-popup-step" class="button button-secondary">Step Forward</button>
+            </div>
+            <section class="popup-event-panel"><h3>Race / Mutex timeline</h3><ol id="popup-race-events" class="popup-event-list"></ol></section>
+          </footer>
+        </div>
+      </div>
     </dialog>
   </div>
   <script id="airport-layout-data" type="application/json">{{ airport_layout|tojson }}</script>

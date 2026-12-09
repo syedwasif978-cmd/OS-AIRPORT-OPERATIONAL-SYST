@@ -344,6 +344,13 @@ class SimulationEngine:
                 "runway_mutex_owner": None,
                 "flight_board_mutex_owner": None,
             }
+            for bag in self.state["bags"]:
+                self._log(
+                    "BAG_CREATED",
+                    f"{bag['id']} was associated with passenger {bag['owner_passenger_id']} and created.",
+                    bag["id"],
+                    "BAGGAGE",
+                )
             if random_events:
                 self.state["random_spawn_at"] = round(
                     self.random.uniform(8.0, 14.0), 2
@@ -2019,6 +2026,69 @@ class SimulationEngine:
         with self.lock:
             stage = STAGES[self.state["active_stage_index"]]
             passengers = self.state["passengers"]
+            bags = self.state["bags"]
+            produced_count = sum(
+                1
+                for bag in bags
+                if bag["lifecycle"] not in ("CREATED",)
+            )
+            inserted_count = sum(
+                1
+                for bag in bags
+                if bag["status"] in ("IN_BUFFER", "LOADING", "LOADED")
+                or bag["lifecycle"] in ("REMOVED_FROM_BUFFER", "MOVING_TO_DESTINATION", "COMPLETED")
+            )
+            consumed_count = sum(
+                1 for bag in bags
+                if bag["status"] in ("LOADING", "LOADED")
+                or bag["lifecycle"] in ("MOVING_TO_DESTINATION", "COMPLETED")
+            )
+            completed_count = sum(
+                1 for bag in bags
+                if bag["status"] == "LOADED" or bag["lifecycle"] == "COMPLETED"
+            )
+            waiting_count = sum(
+                1 for bag in bags
+                if bag["lifecycle"] in ("WAITING_FOR_BUFFER",)
+            )
+            passenger_baggage = [
+                {
+                    "passenger_id": passenger["id"],
+                    "generated": sum(
+                        1 for bag in bags
+                        if bag["owner_passenger_id"] == passenger["id"]
+                    ),
+                    "buffered": sum(
+                        1 for bag in bags
+                        if bag["owner_passenger_id"] == passenger["id"]
+                        and bag["status"] == "IN_BUFFER"
+                    ),
+                    "consumed": sum(
+                        1 for bag in bags
+                        if bag["owner_passenger_id"] == passenger["id"]
+                        and bag["status"] in ("LOADING", "LOADED")
+                    ),
+                    "completed": sum(
+                        1 for bag in bags
+                        if bag["owner_passenger_id"] == passenger["id"]
+                        and bag["status"] == "LOADED"
+                    ),
+                }
+                for passenger in passengers
+            ]
+            baggage_summary = {
+                "produced": produced_count,
+                "inserted": inserted_count,
+                "consumed": consumed_count,
+                "completed": completed_count,
+                "waiting": waiting_count,
+                "inside_buffer": len(self.baggage_buffer.items),
+                "associated_with_passengers": len({
+                    bag["owner_passenger_id"] for bag in bags
+                    if bag.get("owner_passenger_id")
+                }),
+                "passengers": passenger_baggage,
+            }
             if stage["id"] in self._stage_keys:
                 completed_count = sum(
                     1
@@ -2146,6 +2216,8 @@ class SimulationEngine:
                 "flight_board": copy.deepcopy(self.state["flight_board"]),
                 "baggage_demo": copy.deepcopy(self.state["baggage_demo"]),
                 "race_demo": copy.deepcopy(self.state["race_demo"]),
+                "baggage_summary": baggage_summary,
+                "race_events": copy.deepcopy(self.state["race_events"]),
                 "metrics": passenger_metrics(passengers, completed_only=False),
                 "can_continue": self.state["trial_status"] == "CHECKPOINT"
                 and self.state["active_stage_index"] < len(STAGES) - 1,
