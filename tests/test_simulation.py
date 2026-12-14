@@ -352,6 +352,8 @@ class SimulationTests(unittest.TestCase):
 
     def test_baggage_pipeline_runs_in_parallel_with_security(self):
         state = self.engine.start_trial(20, seed=4)
+        self.assertEqual(state["bags"], [])
+        self.assertEqual(state["baggage_summary"]["produced"], 0)
         state = self.advance_to_checkpoint()
         self.assertEqual(state["active_stage"], "ARRIVAL_CHECKIN")
         self.engine.continue_stage()

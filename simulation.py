@@ -295,26 +295,7 @@ class SimulationEngine:
                     }
                 )
             self.state["passengers"] = passengers
-            self.state["bags"] = [
-                {
-                    "id": f"B{index + 1:03d}",
-                    "owner_passenger_id": passenger["id"],
-                    "bag_type": "carry-on",
-                    "status": "CREATED",
-                    "lifecycle": "CREATED",
-                    "producer_id": None,
-                    "consumer_id": None,
-                    "x": 0.0,
-                    "y": 0.0,
-                    "target_x": 0.0,
-                    "target_y": 0.0,
-                    "movement_state": "idle",
-                    "movement_speed": 150.0,
-                    "buffer_position": None,
-                    "visible": False,
-                }
-                for index, passenger in enumerate(passengers)
-            ]
+            self.state["bags"] = []
             self.baggage_buffer = BoundedBuffer(6)
             self.baggage_produce_clock = 0.0
             self.baggage_consume_clock = 0.0
@@ -849,6 +830,34 @@ class SimulationEngine:
                 active["status"] = "WAITING_AFTER_STEP_01"
                 record["status"] = "COMPLETED"
                 self.entrance_semaphore.release(active["id"])
+                if not any(
+                    bag["owner_passenger_id"] == active["id"]
+                    for bag in self.state["bags"]
+                ):
+                    bag_id = f"B{len(self.state['bags']) + 1:03d}"
+                    self.state["bags"].append({
+                        "id": bag_id,
+                        "owner_passenger_id": active["id"],
+                        "bag_type": "carry-on",
+                        "status": "CREATED",
+                        "lifecycle": "CREATED",
+                        "producer_id": None,
+                        "consumer_id": None,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "target_x": 0.0,
+                        "target_y": 0.0,
+                        "movement_state": "idle",
+                        "movement_speed": 150.0,
+                        "buffer_position": None,
+                        "visible": False,
+                    })
+                    self._log(
+                        "BAG_CREATED",
+                        f"{bag_id} was associated with passenger {active['id']} and created.",
+                        bag_id,
+                        "BAGGAGE",
+                    )
                 self._log(
                     "WAITING_QUEUE_REGISTERED",
                     f"{active['id']} reached and registered in the exterior Waiting Queue.",
@@ -1257,6 +1266,12 @@ class SimulationEngine:
         demo["consumer_state"] = "READY"
         demo["mutex_owner"] = self.baggage_buffer.snapshot()["mutex_owner"]
         demo["waiting_processes"] = []
+        if self.baggage_producer_active_id is not None:
+            demo["producer_state"] = "RUNNING"
+            demo["active_bag_id"] = self.baggage_producer_active_id
+        if self.baggage_consumer_active_id is not None:
+            demo["consumer_state"] = "RUNNING"
+            demo["active_bag_id"] = self.baggage_consumer_active_id
         loaded = sum(1 for bag in bags if bag["status"] == "LOADED")
         if self.baggage_producer_active_id is not None:
             produced_bag = next(
@@ -1408,6 +1423,9 @@ class SimulationEngine:
             and not self.baggage_buffer.items
             and self.baggage_consumer_active_id is None
         ):
+            demo["producer_state"] = "COMPLETED"
+            demo["consumer_state"] = "COMPLETED"
+            demo["active_bag_id"] = None
             self._complete_stage("Every produced bag is loaded and the bounded buffer is empty.")
 
     def _tick_flight_board(self):
@@ -1449,7 +1467,11 @@ class SimulationEngine:
                     process["state"] = "RUNNING"
                     process["operation"] = "READ"
                 elif event["type"] in ("BOARD_WRITE", "RACE_LOST_UPDATE"):
-                    process["state"] = "COMPLETED" if event["lock"] == "ON" else "RUNNING"
+                    process["state"] = (
+                        "COMPLETED"
+                        if event["lock"] == "ON" or event["type"] == "RACE_LOST_UPDATE"
+                        else "RUNNING"
+                    )
                     process["operation"] = "WRITE"
                 elif event["type"] == "LOCK_ACQUIRED":
                     process["state"] = "RUNNING"
@@ -2027,11 +2049,14 @@ class SimulationEngine:
             stage = STAGES[self.state["active_stage_index"]]
             passengers = self.state["passengers"]
             bags = self.state["bags"]
-            produced_count = sum(
-                1
+            if bags and all(
+                bag["status"] == "LOADED" or bag["lifecycle"] == "COMPLETED"
                 for bag in bags
-                if bag["lifecycle"] not in ("CREATED",)
-            )
+            ):
+                self.state["baggage_demo"]["producer_state"] = "COMPLETED"
+                self.state["baggage_demo"]["consumer_state"] = "COMPLETED"
+                self.state["baggage_demo"]["active_bag_id"] = None
+            produced_count = len(bags)
             inserted_count = sum(
                 1
                 for bag in bags
